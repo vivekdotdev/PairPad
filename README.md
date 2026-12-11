@@ -1,159 +1,31 @@
 # PairPad
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
-![License](https://img.shields.io/badge/license-ISC-green.svg)
-![React](https://img.shields.io/badge/frontend-React%2019-61dafb?logo=react)
-![Node](https://img.shields.io/badge/backend-Node.js-339933?logo=node.js)
-![Socket.io](https://img.shields.io/badge/realtime-Socket.io-010101?logo=socket.io)
+PairPad is a real-time code editor for pair programming. Create a room, share its link, and edit the same document with another person. React and Monaco power the editor; Yjs merges edits and Socket.IO carries them between browsers.
 
-PairPad is a high-performance, real-time collaborative code editor designed for seamless pair programming and remote technical interviews. Built with the power of **Yjs** for conflict-free data synchronization and the **Monaco Editor** for a VS Code-like experience, PairPad ensures that multiple developers can code together in real-time without sync conflicts.
+## Run locally
 
-[Features](#features) • [Tech Stack](#tech-stack) • [Architecture](#architecture) • [Getting Started](#getting-started) • [Deployment](#deployment)
+Use Node 24 LTS and npm. There are no accounts, API keys or databases to configure.
 
----
-
-## 🚀 Features
-
--   **Real-time Collaboration**: Multi-user editing powered by CRDTs (Conflict-free Replicated Data Types) via Yjs.
--   **Professional Editor**: Integrated with Monaco Editor, providing syntax highlighting, IntelliSense, and a familiar coding environment.
--   **Low Latency**: WebSocket-based communication using Socket.io for near-instant updates.
--   **Responsive Design**: Modern UI built with Tailwind CSS 4.0 for a clean, distraction-free experience.
--   **Dockerized**: Ready for containerized deployment with a pre-configured Dockerfile.
-
----
-
-## 🛠 Tech Stack
-
-### Frontend
--   **Framework**: React 19 (Vite-powered)
--   **Editor**: Monaco Editor (`@monaco-editor/react`)
--   **Shared Types**: Yjs
--   **Binding**: `y-monaco` (Connects Yjs to Monaco)
--   **Styling**: Tailwind CSS 4.0
-
-### Backend
--   **Runtime**: Node.js
--   **Framework**: Express 5.0
--   **Communication**: Socket.io
--   **Sync Provider**: `y-socket.io` (Server-side Yjs persistence and distribution)
-
----
-
-## 🏗 Architecture
-
-PairPad utilizes a client-server architecture where the backend acts as a synchronization hub.
-
-1.  **Client-Side**: The Monaco Editor captures user input. `y-monaco` binds the editor state to a local Yjs document.
-2.  **Synchronization**: Changes to the local Yjs document are encoded as incremental updates and sent via `y-socket.io` to the server.
-3.  **Server-Side**: The Node.js server receives updates and broadcasts them to all other connected clients in the same session, ensuring eventual consistency across all instances.
-
-```text
-[User A] <-> [Yjs Doc] <-> [Socket.io] <-> [Express Server] <-> [Socket.io] <-> [Yjs Doc] <-> [User B]
+```sh
+npm ci --prefix Backend
+npm ci --prefix Frontend
 ```
 
----
+Terminal 1: `npm start --prefix Backend`. Terminal 2: `npm run dev --prefix Frontend`. Open `http://localhost:5173`. Vite forwards the socket and health check to the backend on port 3000. To use a different backend port, set `PORT` for the backend and `PAIRPAD_BACKEND_URL` for Vite.
 
-## 🚦 Getting Started
+For a single-server production build, run `npm run build --prefix Frontend`, then `npm start --prefix Backend` and open `http://localhost:3000`. Express serves the newly built frontend rather than the old compiled example in the repository. The Dockerfile follows the same approach: `docker build -t pairpad .`, then `docker run --rm -p 3000:3000 pairpad`. Monaco's default loader fetches the editor from a CDN, so the browser needs internet access for the editor itself.
 
-### Prerequisites
--   **Node.js**: v18.x or higher
--   **npm**: v9.x or higher
+## Try it in two tabs
 
-### Installation
+1. Enter the sample name **Demo A** and create a room. Copy the invite link.
+2. Open that link in a separate browser window and join as **Demo B**.
+3. Wait for **Connected**, then type `console.log("hello");` in one editor. Both should show the same text and both sample participants.
+4. Create a new room in a third window. Its editor should start empty. Leave the original room in one window and confirm its participant list updates in the other.
 
-1.  **Clone the repository**
-    ```bash
-    git clone https://github.com/shukla-vivek008/PairPad.git
-    cd PairPad
-    ```
+Run `npm run lint --prefix Frontend` and `npm run build --prefix Frontend`. For the automated two-client synchronization and room-isolation check after installing both packages, run `node --test Backend/test/collaboration.test.js`.
 
-2.  **Setup Backend**
-    ```bash
-    cd Backend
-    npm install
-    ```
+## What is and isn’t shared
 
-3.  **Setup Frontend**
-    ```bash
-    cd ../Frontend
-    npm install
-    ```
-
-### Running the Application
-
-1.  **Start the Backend Server** (Port 3000)
-    ```bash
-    cd Backend
-    npm run dev
-    ```
-
-2.  **Start the Frontend Development Server**
-    ```bash
-    cd Frontend
-    npm run dev
-    ```
-    The application will typically be available at `http://localhost:5173`.
-
----
-
-## ⚙️ Configuration
-
-### Environment Variables
-Create a `.env` file in the `Backend` directory if you wish to override default settings (optional).
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| PORT     | Server port | 3000    |
-
----
-
-## 🐳 Deployment
-
-### Using Docker
-
-PairPad comes with a `dockerfile` for easy deployment.
-
-1.  **Build the image**:
-    ```bash
-    docker build -t pairpad .
-    ```
-
-2.  **Run the container**:
-    ```bash
-    docker run -p 3000:3000 pairpad
-    ```
-
----
-
-## 🛣 Roadmap
--   [ ] Support for multiple rooms/sessions.
--   [ ] Language selector for Monaco Editor.
--   [ ] Integrated chat system.
--   [ ] Persistence layer (MongoDB/Redis) for saving sessions.
--   [ ] Presence indicators (showing user cursors).
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1.  Fork the Project.
-2.  Create your Feature Branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your Changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the Branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
-
----
-
-## 📄 License
-
-Distributed under the **ISC License**. See `LICENSE` for more information.
-
----
-
-## 📞 Contact
-
-Vivek Shukla - [shukla-vivek008](https://github.com/shukla-vivek008)
-
-Project Link: [https://github.com/shukla-vivek008/PairPad](https://github.com/shukla-vivek008/PairPad)
+- Document text and participant display names are shared inside a room. The syntax selector changes only your own editor.
+- Invite URLs contain the room code, not your display name. Anyone with a room code can join; an invite is not authentication.
+- Room data is temporary. This project has no durable storage, moderation, or code execution. Do not paste confidential code or credentials.

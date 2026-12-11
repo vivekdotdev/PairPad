@@ -1,117 +1,150 @@
 import "./App.css";
 import { Editor } from "@monaco-editor/react";
+import { useEffect, useState } from "react";
 import { MonacoBinding } from "y-monaco";
-import { useRef, useMemo, useState, useEffect } from "react";
-import * as Y from "yjs";
 import { SocketIOProvider } from "y-socket.io";
+import * as Y from "yjs";
 
-const App = () => {
-  const [username, setUsername] = useState(() => {
-    return new URLSearchParams(window.location.search).get("username") || "";
-  });
-  const [users, setusers] = useState([]);
+const roomPattern = /^[a-z0-9-]{3,64}$/;
 
-  const editorRef = useRef(null);
-
-  const ydoc = useMemo(() => new Y.Doc(), []);
-  const yText = useMemo(() => ydoc.getText("monaco"), [ydoc]);
-
-  const handleMount = (editor) => {
-    editorRef.current = editor;
-
-    const monacoBinding = new MonacoBinding(
-        yText,
-        editorRef.current.getModel(),
-        new Set([editorRef.current])
-      );
-  };
-
-  const handleJoin = (e) => {
-    e.preventDefault();
-    setUsername(e.target.username.value);
-    window.history.pushState({}, "", "?username=" + e.target.username.value);
-  };
+function Session({ name, room, onLeave }) {
+  const [editor, setEditor] = useState(null);
+  const [participants, setParticipants] = useState([]);
+  const [connection, setConnection] = useState("Connecting…");
+  const [language, setLanguage] = useState("javascript");
+  const [copyMessage, setCopyMessage] = useState("");
+  const inviteUrl = new URL(window.location.pathname, window.location.origin);
+  inviteUrl.searchParams.set("room", room);
 
   useEffect(() => {
-
-    if (username ) {
-      const provider = new SocketIOProvider(
-        "/",
-        "monaco",
-        ydoc,
-        {
-          autoConnect: true,
-        },
+    if (!editor) return;
+    const doc = new Y.Doc();
+    const provider = new SocketIOProvider(window.location.origin, room, doc, {
+      autoConnect: false,
+      disableBc: true,
+    });
+    const model = editor.getModel();
+    const binding = new MonacoBinding(doc.getText("monaco"), model, new Set([editor]));
+    const updatePresence = () => {
+      setParticipants(
+        Array.from(provider.awareness.getStates(), ([id, state]) => ({
+          id,
+          name: typeof state.user?.name === "string" ? state.user.name.slice(0, 32) : "",
+        })).filter((user) => user.name),
       );
+    };
+    const onSync = (synced) => setConnection(synced ? "Connected" : "Connecting…");
+    const onDisconnect = () => setConnection("Disconnected · retrying");
+    const onError = () => setConnection("Server unavailable · retrying");
+    provider.awareness.on("change", updatePresence);
+    provider.on("sync", onSync);
+    provider.socket.on("disconnect", onDisconnect);
+    provider.socket.on("connect_error", onError);
+    provider.awareness.setLocalStateField("user", { name });
+    provider.connect();
 
-      provider.awareness.setLocalStateField("user", { username });
+    return () => {
+      provider.awareness.off("change", updatePresence);
+      provider.off("sync", onSync);
+      provider.socket.off("disconnect", onDisconnect);
+      provider.socket.off("connect_error", onError);
+      provider.awareness.setLocalState(null);
+      binding.destroy();
+      provider.destroy();
+      doc.destroy();
+    };
+  }, [editor, name, room]);
 
-      const states = Array.from(provider.awareness.getStates().values());
-
-      setusers(states.filter(state => state.user && state.user.username).map(state => state.user));
-
-      provider.awareness.on("change", () => {
-        const states = Array.from(provider.awareness.getStates().values());
-        setusers(states.filter(state => state.user && state.user.username).map(state => state.user));
-      });
-
-      function handleBeforeUnload() {
-        provider.awareness.setLocalStateField("user", null);
-      }
-
-      window.addEventListener("beforeunload", handleBeforeUnload);
-
-      return () => {
-        provider.disconnect();
-        window.removeEventListener("beforeunload", handleBeforeUnload);
-      };
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteUrl.toString());
+      setCopyMessage("Invite copied.");
+    } catch {
+      setCopyMessage("Copy the invite link from the address field.");
     }
-  }, [username]);
-
-  if (!username) {
-    return (
-      <main className="h-screen w-full bg-gray-950 flex gap-4 p-4 items-center justify-center">
-        <form onSubmit={handleJoin} className="flex flex-col gap-4">
-          <input
-            type="text"
-            placeholder="Enter username"
-            className="p-2 rounded-lg bg-gray-800 text-white"
-            name="username"
-          />
-          <button className="p-2 rounded-lg bg-amber-50 text-gray-950 font-bold">
-            Join
-          </button>
-        </form>
-      </main>
-    );
   }
 
   return (
-    <main className="h-screen w-full bg-gray-950 flex gap-4 p-4">
-      <aside className="h-full w-1/4 bg-amber-50 rounded-lg">
-      <h2 className="text-2xl font-bold p-4 border-b border-gray-300">
-        Users
-      </h2>
-      <ul className="p-4">
-        {users.map((user, index) => (
-          <li key={index} className="p-2 bg-gray-800 text-white rounded mb-2">
-            {user.username}
-          </li>
-        ))}
-      </ul>
-
-      </aside>
-      <section className="w-3/4 bg-neutral-800 rounded-lg">
-        <Editor
-          height="100%"
-          defaultLanguage="javascript"
-          defaultValue="// some comment"
-          theme="vs-dark"
-          onMount={handleMount}
-        ></Editor>
+    <main className="workspace">
+      <header className="toolbar">
+        <div><h1>PairPad</h1><p>Room <code>{room}</code></p></div>
+        <p aria-live="polite" className="connection">{connection}</p>
+        <label className="select-label">Syntax
+          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+            <option value="javascript">JavaScript</option><option value="typescript">TypeScript</option>
+            <option value="python">Python</option><option value="java">Java</option>
+            <option value="plaintext">Plain text</option>
+          </select>
+        </label>
+        <button className="secondary" onClick={onLeave}>Leave room</button>
+      </header>
+      <section className="editor-panel" aria-label="Collaborative editor">
+        <Editor height="100%" language={language} defaultValue="" theme="vs-dark"
+          onMount={setEditor}
+          options={{ automaticLayout: true, minimap: { enabled: false }, ariaLabel: "Collaborative code editor" }}
+        />
       </section>
+      <aside className="room-panel">
+        <section aria-labelledby="participants">
+          <h2 id="participants">Participants <span>{participants.length}</span></h2>
+          <ul>{participants.map((user) => <li key={user.id}>{user.name}</li>)}</ul>
+        </section>
+        <section className="invite">
+          <label htmlFor="invite">Invite link</label>
+          <input id="invite" readOnly value={inviteUrl.toString()} onFocus={(event) => event.currentTarget.select()} />
+          <button onClick={copyInvite}>Copy invite</button>
+          {copyMessage && <p aria-live="polite">{copyMessage}</p>}
+        </section>
+      </aside>
     </main>
   );
-};
+}
 
-export default App;
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [roomInput, setRoomInput] = useState(() => new URLSearchParams(window.location.search).get("room") ?? "");
+  const [error, setError] = useState("");
+
+  function join(event) {
+    event.preventDefault();
+    const name = new FormData(event.currentTarget).get("displayName").trim();
+    if (!name) return setError("Enter a display name before joining.");
+    const requestedRoom = roomInput.trim().toLowerCase();
+    if (requestedRoom && !roomPattern.test(requestedRoom)) {
+      return setError("Use 3 to 64 letters, numbers, or hyphens for the room code.");
+    }
+    const room = requestedRoom || Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set("room", room);
+    window.history.replaceState(null, "", url);
+    setError("");
+    setRoomInput(room);
+    setSession({ name, room });
+  }
+
+  if (session) {
+    return <Session name={session.name} room={session.room} onLeave={() => {
+      window.history.replaceState(null, "", window.location.pathname);
+      setRoomInput("");
+      setSession(null);
+    }} />;
+  }
+
+  return (
+    <main className="join-page">
+      <form className="join-card" onSubmit={join}>
+        <p className="eyebrow">Real-time pair programming</p>
+        <h1>PairPad</h1>
+        <p>Create a room, share its link, and edit code together. No account needed.</p>
+        <label htmlFor="display-name">Display name</label>
+        <input name="displayName" id="display-name" placeholder="e.g. Demo editor" maxLength={32} required />
+        <label htmlFor="room">Room code <small>Optional</small></label>
+        <input id="room" value={roomInput} onChange={(event) => setRoomInput(event.target.value)}
+          placeholder="Leave blank to create a room" maxLength={64} autoComplete="off" />
+        {error && <p role="alert" className="form-error">{error}</p>}
+        <button>{roomInput.trim() ? "Join room" : "Create room"}</button>
+        <small>Rooms are not authenticated or permanent. Use sample code only.</small>
+      </form>
+    </main>
+  );
+}

@@ -1,1 +1,35 @@
 @import "tailwindcss";
+
+:root { font-family: system-ui, sans-serif; color: #e6eef8; background: #0b1220; }
+body { margin: 0; }
+button, input, select { font: inherit; }
+button { cursor: pointer; background: #65e3bb; color: #09271e; padding: .7rem 1rem; font-weight: 700; border-radius: .65rem; }
+button.secondary { background: #263449; color: #e6eef8; }
+label { display: block; font-weight: 650; }
+input, select { width: 100%; background: #101a2b; border: 1px solid #40506b; color: #e6eef8; border-radius: .6rem; padding: .65rem; }
+input::placeholder { color: #a5b4ca; }
+:focus-visible { outline: 2px solid #65e3bb; outline-offset: 3px; }
+p, small { color: #b7c6dc; }
+h1 { font-size: 2rem; font-weight: 760; letter-spacing: -.04em; line-height: 1.1; }
+h2 { font-size: 1rem; font-weight: 700; }
+.join-page { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
+.join-card { width: min(100%, 29rem); background: #162135; border: 1px solid #34445f; border-radius: 1.25rem; display: grid; gap: .75rem; padding: clamp(1rem, 5vw, 2rem); }
+.eyebrow { color: #65e3bb; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; font-size: .75rem; }
+.form-error { color: #ffb7b7; }
+.workspace { min-height: 100dvh; padding: .75rem; display: grid; gap: .75rem; grid-template: auto minmax(30rem, 1fr) / minmax(0, 1fr) minmax(14rem, 19rem); }
+.toolbar, .room-panel { background: #162135; border: 1px solid #34445f; border-radius: .85rem; padding: .9rem; }
+.toolbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .85rem; }
+.toolbar h1 { font-size: 1.4rem; }
+.toolbar code { overflow-wrap: anywhere; }
+.connection { margin-left: auto; color: #65e3bb; }
+.select-label { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.editor-panel { min-height: 30rem; overflow: hidden; border-radius: .85rem; border: 1px solid #34445f; }
+.room-panel { display: grid; align-content: start; gap: 1.4rem; }
+.room-panel li, .room-panel input { overflow-wrap: anywhere; }
+.room-panel li { padding: .5rem .2rem; border-bottom: 1px solid #34445f; }
+.invite { display: grid; gap: .5rem; }
+@media (max-width: 750px) {
+  .workspace { grid-template: auto minmax(24rem, 60dvh) auto / minmax(0, 1fr); }
+  .editor-panel { min-height: 24rem; }
+  .connection { margin-left: 0; }
+}
